@@ -100,7 +100,8 @@ final class Places
             throw $error;
         }
         $levelByCode = [];
-        foreach ($level === null ? PlaceLevel::cases() : [$level] as $searched) {
+        $searchedLevels = $level === null ? PlaceLevel::cases() : [$level];
+        foreach ($searchedLevels as $searched) {
             foreach (self::codesContaining($searched, $folded) as $code) {
                 $levelByCode[$code] = $searched;
             }

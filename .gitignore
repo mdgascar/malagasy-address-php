@@ -1,7 +1,5 @@
 /vendor/
 /build/
 /composer.lock
-/.php-cs-fixer.cache
-/.phpunit.cache/
 /.phpbench/
 /node_modules/
