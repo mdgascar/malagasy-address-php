@@ -23,7 +23,6 @@ use Mdgascar\MalagasyAddress\SafeParseResult;
  */
 final class Places
 {
-    private const string NOT_TEXT = 'Expected a string.';
     private const string UNKNOWN_PLACE = 'No place has the code %s.';
     private const string SEARCH_TOO_SHORT = 'Search for at least %d characters.';
     private const string SEARCH_TOO_LONG = 'Search for at most %d characters.';
@@ -111,54 +110,6 @@ final class Places
         return self::buildAll(\array_slice($levelByCode, 0, Divisions::MAX_SEARCH_RESULTS, true));
     }
 
-    /**
-     * Like `list()`, but never throws: returns the places or the reason it was rejected.
-     *
-     * Example: `Places::safeList('MG99')->error?->errorCode` is `ErrorCode::UnknownPlace`.
-     *
-     * @return SafeParseResult<list<Place>>
-     */
-    public static function safeList(mixed $parentCode = null): SafeParseResult
-    {
-        return SafeParseResult::attempt(static fn(): array => self::list(\is_string($parentCode) || $parentCode === null ? $parentCode : throw new MalagasyAddressException(ErrorCode::InvalidType, self::NOT_TEXT)));
-    }
-
-    /**
-     * Like `list()`, but returns `null` instead of throwing.
-     *
-     * Example: `Places::tryList('MG99')` returns `null`.
-     *
-     * @return list<Place>|null
-     */
-    public static function tryList(mixed $parentCode = null): ?array
-    {
-        return self::safeList($parentCode)->data;
-    }
-
-    /**
-     * Like `search()`, but never throws: returns the places or the reason it was rejected.
-     *
-     * Example: `Places::safeSearch('a')->error?->errorCode` is `ErrorCode::InvalidFormat`.
-     *
-     * @return SafeParseResult<list<Place>>
-     */
-    public static function safeSearch(mixed $text, ?PlaceLevel $level = null): SafeParseResult
-    {
-        return SafeParseResult::attempt(static fn(): array => self::search(\is_string($text) ? $text : throw new MalagasyAddressException(ErrorCode::InvalidType, self::NOT_TEXT), $level));
-    }
-
-    /**
-     * Like `search()`, but returns `null` instead of throwing.
-     *
-     * Example: `Places::trySearch('a')` returns `null`.
-     *
-     * @return list<Place>|null
-     */
-    public static function trySearch(mixed $text, ?PlaceLevel $level = null): ?array
-    {
-        return self::safeSearch($text, $level)->data;
-    }
-
     private static function lookup(mixed $input): Place|MalagasyAddressException
     {
         $code = PlaceCodeReader::read($input);
@@ -237,10 +188,10 @@ final class Places
 
     private static function searchTextError(string $text, string $folded): ?MalagasyAddressException
     {
-        if (\strlen($text) > Divisions::MAX_INPUT_LENGTH) {
+        if (mb_strlen($text) > Divisions::MAX_INPUT_LENGTH) {
             return new MalagasyAddressException(ErrorCode::InvalidFormat, \sprintf(self::SEARCH_TOO_LONG, Divisions::MAX_INPUT_LENGTH));
         }
 
-        return \strlen($folded) < Divisions::MIN_SEARCH_LENGTH ? new MalagasyAddressException(ErrorCode::InvalidFormat, \sprintf(self::SEARCH_TOO_SHORT, Divisions::MIN_SEARCH_LENGTH)) : null;
+        return mb_strlen($folded) < Divisions::MIN_SEARCH_LENGTH ? new MalagasyAddressException(ErrorCode::InvalidFormat, \sprintf(self::SEARCH_TOO_SHORT, Divisions::MIN_SEARCH_LENGTH)) : null;
     }
 }

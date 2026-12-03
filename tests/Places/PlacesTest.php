@@ -136,18 +136,4 @@ final class PlacesTest extends TestCase
         self::assertNull(PlaceLevel::Fokontany->child());
         self::assertSame(PlaceLevel::District, PlaceLevel::Region->child());
     }
-
-    public function testTheSafeAndTryFormsOfListAndSearchNeverThrow(): void
-    {
-        self::assertTrue(Places::safeList(self::REGION_CODE)->success);
-        self::assertSame(ErrorCode::UnknownPlace, Places::safeList(self::UNKNOWN_REGION_CODE)->error?->errorCode);
-        self::assertSame(ErrorCode::InvalidType, Places::safeList(self::NOT_TEXT)->error?->errorCode);
-        self::assertCount(self::DISTRICTS_IN_ANALAMANGA, Places::tryList(self::REGION_CODE) ?? []);
-        self::assertNull(Places::tryList(self::UNKNOWN_REGION_CODE));
-        self::assertTrue(Places::safeSearch(self::COMMUNE_NAME)->success);
-        self::assertSame(ErrorCode::InvalidFormat, Places::safeSearch(self::ONE_LETTER)->error?->errorCode);
-        self::assertSame(ErrorCode::InvalidType, Places::safeSearch(self::NOT_TEXT)->error?->errorCode);
-        self::assertSame(self::COMMUNE_NAME, Places::trySearch(self::COMMUNE_NAME)[0]->name ?? null);
-        self::assertNull(Places::trySearch(self::ONE_LETTER));
-    }
 }
