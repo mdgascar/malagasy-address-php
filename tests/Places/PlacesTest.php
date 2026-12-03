@@ -36,6 +36,13 @@ final class PlacesTest extends TestCase
     private const string RANKED_TEXT = 'avaradrano';
     private const string RANKED_WORD_START_NAME = 'Antananarivo Avaradrano';
     private const string RANKED_INSIDE_NAME = 'Manjakavaradrano';
+    private const string ANOTHER_REGION_CODE = 'MG12';
+    private const float LATITUDE_IN_ANALAMANGA = -18.9;
+    private const float LONGITUDE_IN_ANALAMANGA = 47.52;
+    private const float LATITUDE_OF_PARIS = 48.85;
+    private const float LONGITUDE_OF_PARIS = 2.35;
+    private const float LATITUDE_TOO_HIGH = 91.0;
+    private const float LONGITUDE_TOO_HIGH = 181.0;
 
     public function testFindReturnsThePlaceWithItsParentsFromTheRegionDown(): void
     {
@@ -224,5 +231,56 @@ final class PlacesTest extends TestCase
         self::assertNull(PlaceLevel::fromCodeLength(0));
         self::assertNull(PlaceLevel::Fokontany->child());
         self::assertSame(PlaceLevel::District, PlaceLevel::Region->child());
+    }
+
+    public function testLocateGivesThePointAndTheAreaOfAPlaceInAnyCase(): void
+    {
+        $location = Places::locate(' ' . strtolower(self::REGION_CODE) . ' ');
+
+        self::assertGreaterThan(0.0, $location->areaKm2);
+        self::assertSame(Places::locate(self::REGION_CODE)->latitude, $location->latitude);
+    }
+
+    public function testLocateRejectsAnUnknownCodeAndAMalformedOne(): void
+    {
+        self::assertSame(ErrorCode::UnknownPlace, ThrownErrorCode::from(static fn(): mixed => Places::locate(self::UNKNOWN_REGION_CODE)));
+        self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::locate(self::NOT_A_CODE)));
+    }
+
+    public function testTheDistanceOfAPlaceToItselfIsZeroAndOfTwoPlacesIsTheSameBothWays(): void
+    {
+        self::assertSame(0.0, Places::distance(self::DISTRICT_CODE, self::DISTRICT_CODE));
+        self::assertGreaterThan(0.0, Places::distance(self::REGION_CODE, self::ANOTHER_REGION_CODE));
+        self::assertSame(Places::distance(self::REGION_CODE, self::ANOTHER_REGION_CODE), Places::distance(self::ANOTHER_REGION_CODE, self::REGION_CODE));
+    }
+
+    public function testDistanceChecksBothCodes(): void
+    {
+        self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::distance(self::NOT_A_CODE, self::REGION_CODE)));
+        self::assertSame(ErrorCode::UnknownPlace, ThrownErrorCode::from(static fn(): mixed => Places::distance(self::REGION_CODE, self::UNKNOWN_REGION_CODE)));
+    }
+
+    public function testNearestFindsAPlaceOfTheLevelWithItsParents(): void
+    {
+        $place = Places::nearest(self::LATITUDE_IN_ANALAMANGA, self::LONGITUDE_IN_ANALAMANGA, PlaceLevel::Commune);
+
+        self::assertSame(PlaceLevel::Commune, $place->level);
+        self::assertCount(2, $place->parents);
+    }
+
+    public function testThePointOfAPlaceIsNearestToThatPlace(): void
+    {
+        $location = Places::locate(self::COMMUNE_CODE);
+
+        self::assertSame(self::COMMUNE_CODE, Places::nearest($location->latitude, $location->longitude, PlaceLevel::Commune)->code);
+    }
+
+    public function testNearestRejectsAPointThatIsNotFiniteOutOfRangeOrOutsideMadagascar(): void
+    {
+        self::assertSame(ErrorCode::InvalidType, ThrownErrorCode::from(static fn(): mixed => Places::nearest(NAN, self::LONGITUDE_IN_ANALAMANGA, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::InvalidType, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_IN_ANALAMANGA, INF, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::OutOfRange, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_TOO_HIGH, self::LONGITUDE_IN_ANALAMANGA, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::OutOfRange, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_IN_ANALAMANGA, self::LONGITUDE_TOO_HIGH, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::OutOfRange, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_OF_PARIS, self::LONGITUDE_OF_PARIS, PlaceLevel::Region)));
     }
 }

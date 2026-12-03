@@ -16,5 +16,9 @@ COD-AB list (24, 120, 1 645 and 17 465 places).
 | `Places::search('avaradrano', PlaceLevel::District)` | names that contain the text, best match first               |
 | `Places::search('ambohi', within: 'MG11102')`        | only the places below a code; `level` and `within` combine  |
 | `Places::format('MG11102')`                          | the name and its parents in one line                        |
+| `Places::locate('MG11')`                             | the point and the area in km2 of a place                    |
+| `Places::nearest(-18.9, 47.52, PlaceLevel::Region)`  | the place of a level whose point is nearest to a point      |
+| `Places::distance('MG11', 'MG12')`                   | the km between the points of two places                     |
 
-Error codes: `ErrorCode::InvalidType`, `ErrorCode::InvalidFormat` and `ErrorCode::UnknownPlace`.
+Error codes: `ErrorCode::InvalidType`, `ErrorCode::InvalidFormat`, `ErrorCode::UnknownPlace` and
+`ErrorCode::OutOfRange`.

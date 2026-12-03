@@ -26,6 +26,9 @@ Places::list('MG11');                             // the districts of Analamanga
 Places::search('avaradrano', PlaceLevel::District)[0]->code; // 'MG11102'
 Places::search('ambohi', within: 'MG11102')[0]->name; // a place below that district
 Places::format('MG11102'); // 'Antananarivo Avaradrano, Analamanga'
+Places::locate('MG11')->areaKm2;                  // the area of Analamanga in km2
+Places::nearest(-18.9, 47.52, PlaceLevel::Region)->name; // 'Analamanga'
+Places::distance('MG11', 'MG12');                 // the km between the two regions
 Places::tryFind('MG99');                          // null
 ```
 
@@ -34,13 +37,19 @@ Places::tryFind('MG99');                          // null
 `$exception->errorCode` (`ErrorCode::UnknownPlace`, `ErrorCode::InvalidFormat`, …), the same code
 in every language.
 
+`locate()` gives the point (latitude and longitude, 5 decimals) and the area of a place.
+`nearest()` finds the place of a level whose point is nearest to a point in Madagascar: it answers
+"nearest point", not "contains". `distance()` is the great circle distance in km between two
+places, rounded to metres. A point out of range or outside Madagascar is `ErrorCode::OutOfRange`.
+
 Rules, sources and recorded decisions:
 [places](https://github.com/mdgascar/malagasy-address-spec/blob/dev/modules/places/README.md).
 
 ## Data and licence
 
-The code is MIT. The place data comes from the OCHA COD-AB for Madagascar (CC BY-IGO): see
-[`NOTICE`](NOTICE).
+The code is MIT. The place data (names, points and areas) comes from the OCHA COD-AB for
+Madagascar, [published on the Humanitarian Data Exchange](https://data.humdata.org/dataset/cod-ab-mdg)
+(CC BY-IGO): see [`NOTICE`](NOTICE).
 
 ## Requirements
 

@@ -8,6 +8,7 @@ use Mdgascar\MalagasyAddress\ErrorCode;
 use Mdgascar\MalagasyAddress\Internal\Outcome;
 use Mdgascar\MalagasyAddress\MalagasyAddressException;
 use Mdgascar\MalagasyAddress\Places\Generated\Divisions;
+use Mdgascar\MalagasyAddress\Places\Internal\GreatCircle;
 use Mdgascar\MalagasyAddress\Places\Internal\NameFolder;
 use Mdgascar\MalagasyAddress\Places\Internal\PlaceCodeReader;
 use Mdgascar\MalagasyAddress\Places\Internal\SearchMatch;
@@ -22,6 +23,7 @@ use Mdgascar\MalagasyAddress\SafeParseResult;
  *     count(Places::list('MG11'));                // the districts of Analamanga
  *     Places::search('Ankadinandriana')[0]->code; // 'MG11102430'
  *     Places::format('MG11102');                  // 'Antananarivo Avaradrano, Analamanga'
+ *     Places::locate('MG11')->areaKm2;            // the area of Analamanga in km2
  */
 final class Places
 {
@@ -132,6 +134,80 @@ final class Places
         $parentNames = array_map(static fn(Place $parent): string => $parent->name, array_reverse($place->parents));
 
         return implode(Divisions::PATH_SEPARATOR, [$place->name, ...$parentNames]);
+    }
+
+    /**
+     * The point (latitude and longitude, 5 decimals) and the area in km2 of a place.
+     *
+     * Example: `Places::locate('MG11')->areaKm2` is the area of Analamanga in km2.
+     *
+     * @throws MalagasyAddressException with `ErrorCode::InvalidFormat` or `ErrorCode::UnknownPlace`
+     */
+    public static function locate(string $code): PlaceLocation
+    {
+        return self::locationOf(self::find($code)->code);
+    }
+
+    /**
+     * The distance in km between the points of two places, over the Earth, rounded to metres. The
+     * same place is `0.0`.
+     *
+     * Example: `Places::distance('MG11', 'MG12')` is the km between the two regions.
+     *
+     * @throws MalagasyAddressException with `ErrorCode::InvalidFormat` or `ErrorCode::UnknownPlace` for either code
+     */
+    public static function distance(string $codeA, string $codeB): float
+    {
+        $from = self::locate($codeA);
+        $to = self::locate($codeB);
+
+        return GreatCircle::round(GreatCircle::distanceKm([$from->latitude, $from->longitude], [$to->latitude, $to->longitude]));
+    }
+
+    /**
+     * The place of a level whose point is nearest to a point in Madagascar. It answers "nearest
+     * point", not "contains": near a boundary the place that contains the point can be another.
+     * A tie goes to the lower code.
+     *
+     * Example: `Places::nearest(-18.9, 47.52, PlaceLevel::Region)->name` is `'Analamanga'`.
+     *
+     * @throws MalagasyAddressException with `ErrorCode::InvalidType` for a latitude or longitude that is not finite,
+     *                                  `ErrorCode::OutOfRange` for a point out of range or outside Madagascar
+     */
+    public static function nearest(float $latitude, float $longitude, PlaceLevel $level): Place
+    {
+        $error = GreatCircle::pointError($latitude, $longitude);
+        if ($error !== null) {
+            throw $error;
+        }
+
+        return self::build(self::nearestCode([$latitude, $longitude], $level), $level);
+    }
+
+    private static function locationOf(string $code): PlaceLocation
+    {
+        [$latitude, $longitude, $areaKm2] = Divisions::POINTS[$code];
+
+        return new PlaceLocation($latitude, $longitude, $areaKm2);
+    }
+
+    /**
+     * @param array{float, float} $point
+     */
+    private static function nearestCode(array $point, PlaceLevel $level): string
+    {
+        $nearest = '';
+        $shortest = INF;
+        foreach (array_keys($level->names()) as $code) {
+            $location = self::locationOf($code);
+            $distance = GreatCircle::distanceKm($point, [$location->latitude, $location->longitude]);
+            if ($distance < $shortest) {
+                $nearest = $code;
+                $shortest = $distance;
+            }
+        }
+
+        return $nearest;
     }
 
     private static function lookup(mixed $input): Place|MalagasyAddressException

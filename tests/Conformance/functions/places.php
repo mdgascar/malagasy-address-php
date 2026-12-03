@@ -6,6 +6,7 @@ use Mdgascar\MalagasyAddress\ErrorCode;
 use Mdgascar\MalagasyAddress\MalagasyAddressException;
 use Mdgascar\MalagasyAddress\Places\Place;
 use Mdgascar\MalagasyAddress\Places\PlaceLevel;
+use Mdgascar\MalagasyAddress\Places\PlaceLocation;
 use Mdgascar\MalagasyAddress\Places\Places;
 
 /**
@@ -40,6 +41,11 @@ $search = static function (string $text, array $options) use ($levelOf): array {
 };
 
 /**
+ * @return array{latitude: float, longitude: float, areaKm2: float}
+ */
+$location = static fn(PlaceLocation $location): array => ['latitude' => $location->latitude, 'longitude' => $location->longitude, 'areaKm2' => $location->areaKm2];
+
+/**
  * Arguments arrive untyped from YAML on purpose: wrong types fail with TypeError, which this
  * port reports as INVALID_TYPE (docs/adr/0002).
  */
@@ -52,4 +58,10 @@ return [
     'searchPlaces' => static fn(mixed $text, array $options = []): array => array_map($withParents, $search($text, $options)),
     // @phpstan-ignore argument.type
     'formatPlace' => static fn(mixed $code): string => Places::format($code),
+    // @phpstan-ignore argument.type
+    'locatePlace' => static fn(mixed $code): array => $location(Places::locate($code)),
+    'distanceBetween' => static fn(string $codeA, string $codeB): float => Places::distance($codeA, $codeB),
+    'nearestPlace' => static fn(float $latitude, float $longitude, mixed $level): array => $withParents(
+        Places::nearest($latitude, $longitude, PlaceLevel::tryFrom(is_string($level) ? $level : throw new TypeError('The level is text.')) ?? throw new MalagasyAddressException(ErrorCode::InvalidFormat, 'Unknown level.')),
+    ),
 ];

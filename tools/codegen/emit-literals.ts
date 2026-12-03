@@ -82,9 +82,18 @@ export function phpFile(
 
 export interface PhpConstant {
   readonly name: string;
-  readonly type: "string" | "int" | "array";
+  readonly type: "string" | "int" | "float" | "array";
   readonly value: unknown;
   readonly varDoc?: string;
+  readonly oneLinePerEntry?: boolean;
+}
+
+function phpRows(value: Record<string, readonly unknown[]>): string {
+  const rows = Object.entries(value).map(
+    ([key, row]) =>
+      `${INDENT.repeat(2)}${phpString(key)} => [${row.map(String).join(", ")}],`,
+  );
+  return `[\n${rows.join("\n")}\n${INDENT}]`;
 }
 
 export function dataClass(
@@ -93,10 +102,17 @@ export function dataClass(
   constants: readonly PhpConstant[],
   specSource: string,
 ): string {
-  const members = constants.map(({ name, type, value, varDoc }) => {
-    const doc = varDoc === undefined ? "" : `${INDENT}/** @var ${varDoc} */\n`;
-    return `${doc}${INDENT}public const ${type} ${name} = ${phpLiteral(value)};`;
-  });
+  const members = constants.map(
+    ({ name, type, value, varDoc, oneLinePerEntry }) => {
+      const doc =
+        varDoc === undefined ? "" : `${INDENT}/** @var ${varDoc} */\n`;
+      const literal =
+        oneLinePerEntry === true
+          ? phpRows(value as Record<string, readonly unknown[]>)
+          : phpLiteral(value);
+      return `${doc}${INDENT}public const ${type} ${name} = ${literal};`;
+    },
+  );
   return phpFile(
     namespace,
     `/**\n * Lookup tables from ${specSource}.\n *\n * @internal\n */\nfinal class ${className}\n{\n${members.join("\n\n")}\n}`,

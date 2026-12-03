@@ -14,7 +14,14 @@ export function errorCodeFile(errors: readonly ErrorDefinition[]): string {
       `${INDENT}/** ${error.description} */\n${INDENT}case ${constantCase(error.code)} = ${phpString(error.code)};`,
   );
   const messages = errors
-    .map((error) => `${INDENT.repeat(3)}self::${constantCase(error.code)} => [${Object.entries(error.messages).map(([locale, text]) => `${phpString(locale)} => ${phpString(text)}`).join(", ")}],`)
+    .map(
+      (error) =>
+        `${INDENT.repeat(3)}self::${constantCase(error.code)} => [${Object.entries(
+          error.messages,
+        )
+          .map(([locale, text]) => `${phpString(locale)} => ${phpString(text)}`)
+          .join(", ")}],`,
+    )
     .join("\n");
   const describe = `${INDENT}/**
 ${INDENT} * A message for the end user of a form, in their language.
