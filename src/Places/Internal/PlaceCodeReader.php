@@ -18,7 +18,7 @@ final class PlaceCodeReader
 {
     private const string NOT_TEXT = 'Expected the place code as a string.';
     private const string TOO_LONG = 'Place codes are at most %d characters.';
-    private const string NOT_A_CODE = 'Expected a place code such as MG11 or MG11102.';
+    private const string NOT_A_CODE = 'Expected a place code such as ' . Divisions::CODE_PREFIX . '11 or ' . Divisions::CODE_PREFIX . '11102.';
     private const string CODE_SHAPE = '/^' . Divisions::CODE_PREFIX . '[0-9]+$/';
 
     /**
