@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/mdgascar/.github/main/profile/assets/mark.png" alt="md.gascar" width="72"></p>
+
 # malagasy-address-php
 
 The regions, districts, communes and fokontany of Madagascar for PHP: find a place by its code,
