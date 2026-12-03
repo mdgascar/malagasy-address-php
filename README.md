@@ -23,11 +23,13 @@ use Mdgascar\MalagasyAddress\Places\Places;
 Places::find('MG11102430')->name;                 // 'Ankadinandriana' (a commune)
 Places::find('MG11102430')->parents[0]->name;     // 'Analamanga' (its region)
 Places::list('MG11');                             // the districts of Analamanga
-Places::search('avaradrano', PlaceLevel::District)[0]->code; // 'MG11102'
+Places::search('avaradrano', ['level' => PlaceLevel::District])[0]->code; // 'MG11102'
+Places::search('ambohi', ['within' => 'MG11102'])[0]->name; // a place below that district
+Places::format('MG11102'); // 'Antananarivo Avaradrano, Analamanga'
 Places::tryFind('MG99');                          // null
 ```
 
-Every method that can fail has a safe form: `try…()` returns the value or `null`, `safe…()` a
+`find` has two forms that never throw: `tryFind()` returns the place or `null`, `safeFind()` a
 `SafeParseResult`. Errors throw `Mdgascar\MalagasyAddress\MalagasyAddressException`; check
 `$exception->errorCode` (`ErrorCode::UnknownPlace`, `ErrorCode::InvalidFormat`, …), the same code
 in every language.
