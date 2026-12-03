@@ -9,6 +9,7 @@ const NUMBER_WIDTH = 3;
 
 interface AddressData {
   readonly codePrefix: string;
+  readonly pathSeparator: string;
   readonly limits: {
     readonly maxInputLength: number;
     readonly minSearchLength: number;
@@ -49,6 +50,7 @@ export function emit(data: AddressData, source: string): PhpOutput[] {
         "Divisions",
         [
           { name: "CODE_PREFIX", type: "string", value: data.codePrefix },
+          { name: "PATH_SEPARATOR", type: "string", value: data.pathSeparator },
           {
             name: "MAX_INPUT_LENGTH",
             type: "int",

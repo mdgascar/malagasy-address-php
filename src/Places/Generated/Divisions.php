@@ -15,6 +15,8 @@ final class Divisions
 {
     public const string CODE_PREFIX = 'MG';
 
+    public const string PATH_SEPARATOR = ', ';
+
     public const int MAX_INPUT_LENGTH = 100;
 
     public const int MIN_SEARCH_LENGTH = 2;

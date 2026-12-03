@@ -30,6 +30,13 @@ final class PlacesTest extends TestCase
     private const int REGION_COUNT = 24;
     private const int DISTRICTS_IN_ANALAMANGA = 13;
     private const int NOT_TEXT = 11102;
+    private const string NOT_A_LEVEL = 'town';
+    private const string DISTRICT_NAME = 'Antananarivo Avaradrano';
+    private const string EXACT_TEXT = 'tsiroanomandidy';
+    private const string EXACT_NAME = 'Tsiroanomandidy';
+    private const string RANKED_TEXT = 'avaradrano';
+    private const string RANKED_WORD_START_NAME = 'Antananarivo Avaradrano';
+    private const string RANKED_INSIDE_NAME = 'Manjakavaradrano';
 
     public function testFindReturnsThePlaceWithItsParentsFromTheRegionDown(): void
     {
@@ -100,23 +107,75 @@ final class PlacesTest extends TestCase
 
     public function testSearchCanBeLimitedToOneLevel(): void
     {
-        $communes = Places::search(self::COMMUNE_NAME, PlaceLevel::Commune);
+        $communes = Places::search(self::COMMUNE_NAME, ['level' => PlaceLevel::Commune]);
 
         foreach ($communes as $commune) {
             self::assertSame(PlaceLevel::Commune, $commune->level);
         }
-        self::assertSame(PlaceLevel::District, Places::search(self::FIRST_ARRONDISSEMENT, PlaceLevel::District)[0]->level);
+        self::assertSame(PlaceLevel::District, Places::search(self::FIRST_ARRONDISSEMENT, ['level' => 'district'])[0]->level);
     }
 
-    public function testSearchCapsTheResultsAndKeepsCodeOrder(): void
+    public function testSearchRanksTheExactNameBeforeTheNamesThatStartWithIt(): void
     {
-        $places = Places::search(self::COMMON_FOKONTANY_NAME);
-        $codes = array_map(static fn($place): string => $place->code, $places);
+        $names = self::namesOf(Places::search(self::EXACT_TEXT));
+
+        self::assertSame(self::EXACT_NAME, $names[0]);
+        foreach (\array_slice($names, 1) as $name) {
+            self::assertStringStartsWith(self::EXACT_NAME, $name);
+        }
+    }
+
+    public function testSearchRanksTheStartOfAWordBeforeAMatchInTheMiddle(): void
+    {
+        $names = self::namesOf(Places::search(self::RANKED_TEXT));
+
+        self::assertLessThan(array_search(self::RANKED_INSIDE_NAME, $names, true), array_search(self::RANKED_WORD_START_NAME, $names, true));
+    }
+
+    public function testSearchPutsTheShorterNameFirstInsideARank(): void
+    {
+        $lengths = array_map(mb_strlen(...), self::namesOf(Places::search(self::EXACT_TEXT)));
+        $sorted = $lengths;
+        sort($sorted);
+
+        self::assertSame($sorted, $lengths);
+    }
+
+    public function testSearchPutsTheLowerCodeFirstWhenNamesAreEquallyGood(): void
+    {
+        $codes = [];
+        foreach (Places::search(self::COMMUNE_NAME) as $place) {
+            if ($place->name === self::COMMUNE_NAME) {
+                $codes[] = $place->code;
+            }
+        }
         $sorted = $codes;
         sort($sorted, SORT_STRING);
 
-        self::assertCount(Divisions::MAX_SEARCH_RESULTS, $places);
         self::assertSame($sorted, $codes);
+    }
+
+    public function testSearchKeepsTheBestMatchesWhenItCapsTheResults(): void
+    {
+        $places = Places::search(self::COMMON_FOKONTANY_NAME);
+
+        self::assertCount(Divisions::MAX_SEARCH_RESULTS, $places);
+        self::assertSame([self::COMMON_FOKONTANY_NAME], array_values(array_unique(self::namesOf($places))));
+    }
+
+    public function testSearchKeepsOnlyThePlacesBelowACode(): void
+    {
+        $found = Places::search(self::COMMUNE_NAME, ['within' => self::DISTRICT_CODE]);
+
+        self::assertSame([self::COMMUNE_CODE, self::FOKONTANY_CODE], array_map(static fn($place): string => $place->code, $found));
+        self::assertEquals($found, Places::search(self::COMMUNE_NAME, ['within' => ' ' . strtolower(self::DISTRICT_CODE) . ' ']));
+    }
+
+    public function testSearchFindsNothingWhenAPlaceIsNotBelowTheCode(): void
+    {
+        self::assertSame([], Places::search(self::REGION_NAME, ['within' => self::REGION_CODE]));
+        self::assertSame([], Places::search(self::REGION_NAME, ['within' => self::DISTRICT_CODE]));
+        self::assertSame([], Places::search(self::REGION_NAME, ['level' => PlaceLevel::Region, 'within' => self::DISTRICT_CODE]));
     }
 
     public function testSearchWithNoMatchReturnsAnEmptyList(): void
@@ -128,6 +187,41 @@ final class PlacesTest extends TestCase
     {
         self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::search(self::ONE_LETTER)));
         self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::search(str_repeat(self::ONE_LETTER, Divisions::MAX_INPUT_LENGTH + 1))));
+    }
+
+    public function testSearchRejectsAnUnknownLevelOptionOrWithinCode(): void
+    {
+        $search = static fn(array $options): ?ErrorCode => ThrownErrorCode::from(static fn(): mixed => Places::search(self::COMMUNE_NAME, $options));
+
+        self::assertSame(ErrorCode::InvalidFormat, $search(['level' => self::NOT_A_LEVEL]));
+        self::assertSame(ErrorCode::InvalidFormat, $search(['level' => self::NOT_TEXT]));
+        self::assertSame(ErrorCode::InvalidFormat, $search(['zone' => self::REGION_CODE]));
+        self::assertSame(ErrorCode::InvalidFormat, $search(['within' => self::NOT_A_CODE]));
+        self::assertSame(ErrorCode::UnknownPlace, $search(['within' => self::UNKNOWN_REGION_CODE]));
+        self::assertSame(ErrorCode::InvalidType, $search(['within' => self::NOT_TEXT]));
+    }
+
+    public function testFormatWritesTheNameThenEachParentUpToTheRegion(): void
+    {
+        self::assertSame(self::REGION_NAME, Places::format(self::REGION_CODE));
+        self::assertSame(self::COMMUNE_NAME . ', ' . self::DISTRICT_NAME . ', ' . self::REGION_NAME, Places::format(self::COMMUNE_CODE));
+        self::assertSame(self::DISTRICT_NAME . ', ' . self::REGION_NAME, Places::format(strtolower(self::DISTRICT_CODE)));
+    }
+
+    public function testFormatRejectsAnUnknownCodeAndAMalformedOne(): void
+    {
+        self::assertSame(ErrorCode::UnknownPlace, ThrownErrorCode::from(static fn(): mixed => Places::format(self::UNKNOWN_REGION_CODE)));
+        self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::format(self::NOT_A_CODE)));
+    }
+
+    /**
+     * @param list<\Mdgascar\MalagasyAddress\Places\Place> $places
+     *
+     * @return list<string>
+     */
+    private static function namesOf(array $places): array
+    {
+        return array_map(static fn($place): string => $place->name, $places);
     }
 
     public function testNoLevelHasTheCodeLengthOfAnotherThing(): void

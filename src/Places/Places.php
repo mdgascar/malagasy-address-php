@@ -10,6 +10,8 @@ use Mdgascar\MalagasyAddress\MalagasyAddressException;
 use Mdgascar\MalagasyAddress\Places\Generated\Divisions;
 use Mdgascar\MalagasyAddress\Places\Internal\NameFolder;
 use Mdgascar\MalagasyAddress\Places\Internal\PlaceCodeReader;
+use Mdgascar\MalagasyAddress\Places\Internal\SearchMatch;
+use Mdgascar\MalagasyAddress\Places\Internal\SearchOptions;
 use Mdgascar\MalagasyAddress\SafeParseResult;
 
 /**
@@ -20,6 +22,7 @@ use Mdgascar\MalagasyAddress\SafeParseResult;
  *     Places::find('MG11')->name;                // 'Analamanga'
  *     count(Places::list('MG11'));                // the districts of Analamanga
  *     Places::search('Ankadinandriana')[0]->code; // 'MG11102430'
+ *     Places::format('MG11102');                  // 'Antananarivo Avaradrano, Analamanga'
  */
 final class Places
 {
@@ -82,32 +85,58 @@ final class Places
     }
 
     /**
-     * The places whose name contains the text, ignoring case, accents and punctuation, in code
-     * order and at most `MAX_SEARCH_RESULTS` of them. Nothing found is an empty list.
+     * The places whose name contains the text, ignoring case, accents and punctuation, best match
+     * first: the exact name, then names starting with the text, then words, then the rest. At most
+     * `MAX_SEARCH_RESULTS` of them; nothing found is an empty list.
      *
-     * Example: `Places::search('avaradrano', PlaceLevel::District)[0]->code` is `'MG11102'`.
+     * The options are `level` (a `PlaceLevel` or its value) to keep one level, and `within` (a place
+     * code) to keep the places below it. A place is not below itself.
+     *
+     * Example: `Places::search('avaradrano', ['level' => PlaceLevel::District])[0]->code` is `'MG11102'`.
+     *
+     * @param array<array-key, mixed> $options
      *
      * @return list<Place>
      *
-     * @throws MalagasyAddressException with `ErrorCode::InvalidFormat` for a text that is too short or too long
+     * @throws MalagasyAddressException with `ErrorCode::InvalidFormat` for a text that is too short or too long,
+     *                                  an unknown option or level, or a badly written `within` code;
+     *                                  `ErrorCode::InvalidType` for a `within` that is not text;
+     *                                  `ErrorCode::UnknownPlace` for a `within` code that is not in the list
      */
-    public static function search(string $text, ?PlaceLevel $level = null): array
+    public static function search(string $text, array $options = []): array
     {
         $folded = NameFolder::fold($text);
         $error = self::searchTextError($text, $folded);
         if ($error !== null) {
             throw $error;
         }
-        $levelByCode = [];
-        $searchedLevels = $level === null ? PlaceLevel::cases() : [$level];
-        foreach ($searchedLevels as $searched) {
-            foreach (self::codesContaining($searched, $folded) as $code) {
-                $levelByCode[$code] = $searched;
-            }
+        $read = Outcome::orThrow(SearchOptions::read($options));
+        $within = $read->within === null ? '' : Outcome::orThrow(self::lookup($read->within))->code;
+        $matches = [];
+        foreach ($read->levels as $level) {
+            array_push($matches, ...self::matchesIn($level, $folded, $within));
         }
-        ksort($levelByCode, SORT_STRING);
+        usort($matches, SearchMatch::byRelevance(...));
 
-        return self::buildAll(\array_slice($levelByCode, 0, Divisions::MAX_SEARCH_RESULTS, true));
+        return array_map(
+            fn(SearchMatch $match): Place => self::build($match->code, $match->level),
+            \array_slice($matches, 0, Divisions::MAX_SEARCH_RESULTS),
+        );
+    }
+
+    /**
+     * The name of a place and of each place that contains it, up to the region, in one line.
+     *
+     * Example: `Places::format('MG11102')` is `'Antananarivo Avaradrano, Analamanga'`.
+     *
+     * @throws MalagasyAddressException with `ErrorCode::InvalidFormat` or `ErrorCode::UnknownPlace`
+     */
+    public static function format(string $code): string
+    {
+        $place = self::find($code);
+        $parentNames = array_map(static fn(Place $parent): string => $parent->name, array_reverse($place->parents));
+
+        return implode(Divisions::PATH_SEPARATOR, [$place->name, ...$parentNames]);
     }
 
     private static function lookup(mixed $input): Place|MalagasyAddressException
@@ -172,18 +201,24 @@ final class Places
     }
 
     /**
-     * @return list<string>
+     * @return list<SearchMatch>
      */
-    private static function codesContaining(PlaceLevel $level, string $foldedText): array
+    private static function matchesIn(PlaceLevel $level, string $foldedText, string $within): array
     {
-        $codes = [];
+        $matches = [];
         foreach ($level->names() as $code => $name) {
-            if (str_contains(NameFolder::fold($name), $foldedText)) {
-                $codes[] = $code;
+            $match = self::isBelow($code, $within) ? SearchMatch::forName($code, $level, NameFolder::fold($name), $foldedText) : null;
+            if ($match !== null) {
+                $matches[] = $match;
             }
         }
 
-        return $codes;
+        return $matches;
+    }
+
+    private static function isBelow(string $code, string $within): bool
+    {
+        return str_starts_with($code, $within) && \strlen($code) > \strlen($within);
     }
 
     private static function searchTextError(string $text, string $folded): ?MalagasyAddressException
