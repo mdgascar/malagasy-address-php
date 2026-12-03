@@ -50,7 +50,7 @@ Symfony see [malagasy-address-laravel](https://github.com/mdgascar/malagasy-addr
 
 Data or vector changes go to
 [malagasy-address-spec](https://github.com/mdgascar/malagasy-address-spec) first. Code changes: see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## License
 

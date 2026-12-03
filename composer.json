@@ -53,13 +53,13 @@
     "scripts": {
         "test": [
             "@putenv XDEBUG_MODE=coverage",
-            "phpunit --coverage-text=build/coverage.txt --coverage-clover=build/clover.xml",
+            "phpunit --configuration .config/phpunit.xml.dist --coverage-text=build/coverage.txt --coverage-clover=build/clover.xml",
             "php tools/coverage/check.php build/clover.xml"
         ],
-        "cs": "php-cs-fixer check --diff",
-        "cs-fix": "php-cs-fixer fix",
-        "stan": "phpstan analyse --no-progress",
-        "md": "phpmd analyze src --format text --ruleset phpmd.xml",
+        "cs": "php-cs-fixer check --diff --config=.config/php-cs-fixer.php",
+        "cs-fix": "php-cs-fixer fix --config=.config/php-cs-fixer.php",
+        "stan": "phpstan analyse --no-progress --configuration=.config/phpstan.neon",
+        "md": "phpmd analyze src --format text --ruleset .config/phpmd.xml",
         "lint": [
             "@composer validate --strict",
             "@cs",
