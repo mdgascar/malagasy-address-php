@@ -23,8 +23,8 @@ use Mdgascar\MalagasyAddress\Places\Places;
 Places::find('MG11102430')->name;                 // 'Ankadinandriana' (a commune)
 Places::find('MG11102430')->parents[0]->name;     // 'Analamanga' (its region)
 Places::list('MG11');                             // the districts of Analamanga
-Places::search('avaradrano', ['level' => PlaceLevel::District])[0]->code; // 'MG11102'
-Places::search('ambohi', ['within' => 'MG11102'])[0]->name; // a place below that district
+Places::search('avaradrano', PlaceLevel::District)[0]->code; // 'MG11102'
+Places::search('ambohi', within: 'MG11102')[0]->name; // a place below that district
 Places::format('MG11102'); // 'Antananarivo Avaradrano, Analamanga'
 Places::tryFind('MG99');                          // null
 ```

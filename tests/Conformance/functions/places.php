@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Mdgascar\MalagasyAddress\ErrorCode;
+use Mdgascar\MalagasyAddress\MalagasyAddressException;
 use Mdgascar\MalagasyAddress\Places\Place;
+use Mdgascar\MalagasyAddress\Places\PlaceLevel;
 use Mdgascar\MalagasyAddress\Places\Places;
 
 /**
@@ -15,6 +18,27 @@ $summary = static fn(Place $place): array => ['code' => $place->code, 'level' =>
  */
 $withParents = static fn(Place $place): array => [...$summary($place), 'parents' => array_map($summary, $place->parents)];
 
+$levelOf = static fn(mixed $level): ?PlaceLevel => $level === null
+    ? null
+    : (is_string($level) ? PlaceLevel::tryFrom($level) : null) ?? throw new MalagasyAddressException(ErrorCode::InvalidFormat, 'Unknown level.');
+
+/**
+ * The spec options of searchPlaces as PHP arguments. PHP has no unknown option or level to reject
+ * by type, so the vectors that expect INVALID_FORMAT for them are answered here.
+ *
+ * @param array<array-key, mixed> $options
+ *
+ * @return list<Place>
+ */
+$search = static function (string $text, array $options) use ($levelOf): array {
+    if (array_diff(array_keys($options), ['level', 'within']) !== []) {
+        throw new MalagasyAddressException(ErrorCode::InvalidFormat, 'Unknown option.');
+    }
+    $within = $options['within'] ?? null;
+
+    return Places::search($text, $levelOf($options['level'] ?? null), $within); // @phpstan-ignore argument.type
+};
+
 /**
  * Arguments arrive untyped from YAML on purpose: wrong types fail with TypeError, which this
  * port reports as INVALID_TYPE (docs/adr/0002).
@@ -25,7 +49,7 @@ return [
     // @phpstan-ignore argument.type
     'listPlaces' => static fn(mixed $parentCode): array => array_map($summary, Places::list($parentCode)),
     // @phpstan-ignore argument.type
-    'searchPlaces' => static fn(mixed $text, array $options = []): array => array_map($withParents, Places::search($text, $options)),
+    'searchPlaces' => static fn(mixed $text, array $options = []): array => array_map($withParents, $search($text, $options)),
     // @phpstan-ignore argument.type
     'formatPlace' => static fn(mixed $code): string => Places::format($code),
 ];

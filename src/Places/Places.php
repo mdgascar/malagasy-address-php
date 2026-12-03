@@ -11,7 +11,6 @@ use Mdgascar\MalagasyAddress\Places\Generated\Divisions;
 use Mdgascar\MalagasyAddress\Places\Internal\NameFolder;
 use Mdgascar\MalagasyAddress\Places\Internal\PlaceCodeReader;
 use Mdgascar\MalagasyAddress\Places\Internal\SearchMatch;
-use Mdgascar\MalagasyAddress\Places\Internal\SearchOptions;
 use Mdgascar\MalagasyAddress\SafeParseResult;
 
 /**
@@ -89,32 +88,28 @@ final class Places
      * first: the exact name, then names starting with the text, then words, then the rest. At most
      * `MAX_SEARCH_RESULTS` of them; nothing found is an empty list.
      *
-     * The options are `level` (a `PlaceLevel` or its value) to keep one level, and `within` (a place
-     * code) to keep the places below it. A place is not below itself.
+     * `level` keeps one level and `within` (a place code) keeps the places below it. A place is not
+     * below itself.
      *
-     * Example: `Places::search('avaradrano', ['level' => PlaceLevel::District])[0]->code` is `'MG11102'`.
-     *
-     * @param array<array-key, mixed> $options
+     * Example: `Places::search('avaradrano', PlaceLevel::District)[0]->code` is `'MG11102'`.
      *
      * @return list<Place>
      *
      * @throws MalagasyAddressException with `ErrorCode::InvalidFormat` for a text that is too short or too long,
-     *                                  an unknown option or level, or a badly written `within` code;
-     *                                  `ErrorCode::InvalidType` for a `within` that is not text;
-     *                                  `ErrorCode::UnknownPlace` for a `within` code that is not in the list
+     *                                  or a badly written `within` code; `ErrorCode::UnknownPlace` for a
+     *                                  `within` code that is not in the list
      */
-    public static function search(string $text, array $options = []): array
+    public static function search(string $text, ?PlaceLevel $level = null, ?string $within = null): array
     {
         $folded = NameFolder::fold($text);
         $error = self::searchTextError($text, $folded);
         if ($error !== null) {
             throw $error;
         }
-        $read = Outcome::orThrow(SearchOptions::read($options));
-        $within = $read->within === null ? '' : Outcome::orThrow(self::lookup($read->within))->code;
+        $below = $within === null ? '' : self::find($within)->code;
         $matches = [];
-        foreach ($read->levels as $level) {
-            array_push($matches, ...self::matchesIn($level, $folded, $within));
+        foreach ($level === null ? PlaceLevel::cases() : [$level] as $searched) {
+            array_push($matches, ...self::matchesIn($searched, $folded, $below));
         }
         usort($matches, SearchMatch::byRelevance(...));
 
