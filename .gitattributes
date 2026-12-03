@@ -15,9 +15,7 @@
 /pnpm-lock.yaml export-ignore
 /tsconfig.json export-ignore
 /justfile export-ignore
-/lefthook.yml export-ignore
 /.editorconfig export-ignore
 /.markdownlint.yaml export-ignore
 /.yamllint.yaml export-ignore
 /docs export-ignore
-/knip.json export-ignore
