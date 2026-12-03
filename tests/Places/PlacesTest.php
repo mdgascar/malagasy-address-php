@@ -37,6 +37,7 @@ final class PlacesTest extends TestCase
     private const string RANKED_WORD_START_NAME = 'Antananarivo Avaradrano';
     private const string RANKED_INSIDE_NAME = 'Manjakavaradrano';
     private const string ANOTHER_REGION_CODE = 'MG12';
+    private const int COMMUNE_PARENT_COUNT = 2;
     private const float LATITUDE_IN_ANALAMANGA = -18.9;
     private const float LONGITUDE_IN_ANALAMANGA = 47.52;
     private const float LATITUDE_OF_PARIS = 48.85;
@@ -265,7 +266,7 @@ final class PlacesTest extends TestCase
         $place = Places::nearest(self::LATITUDE_IN_ANALAMANGA, self::LONGITUDE_IN_ANALAMANGA, PlaceLevel::Commune);
 
         self::assertSame(PlaceLevel::Commune, $place->level);
-        self::assertCount(2, $place->parents);
+        self::assertCount(self::COMMUNE_PARENT_COUNT, $place->parents);
     }
 
     public function testThePointOfAPlaceIsNearestToThatPlace(): void

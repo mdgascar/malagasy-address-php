@@ -18,6 +18,7 @@ final class GreatCircle
     private const float HALF_TURN_DEGREES = 180.0;
     private const float MAX_LATITUDE = 90.0;
     private const float HALF = 2.0;
+    private const int SQUARE = 2;
     private const string NOT_FINITE = 'Expected the latitude and the longitude as finite numbers.';
     private const string OUT_OF_RANGE = 'Latitude is from -90 to 90 and longitude from -180 to 180.';
     private const string OUTSIDE_MADAGASCAR = 'The point is outside Madagascar (latitude %d to %d, longitude %d to %d).';
@@ -36,7 +37,7 @@ final class GreatCircle
         $toLatitude = deg2rad($to[0]);
         $halfLatitude = ($toLatitude - $fromLatitude) / self::HALF;
         $halfLongitude = deg2rad($to[1] - $from[1]) / self::HALF;
-        $chord = sin($halfLatitude) ** 2 + cos($fromLatitude) * cos($toLatitude) * sin($halfLongitude) ** 2;
+        $chord = sin($halfLatitude) ** self::SQUARE + cos($fromLatitude) * cos($toLatitude) * sin($halfLongitude) ** self::SQUARE;
 
         return self::HALF * Divisions::EARTH_RADIUS_KM * atan2(sqrt($chord), sqrt(1 - $chord));
     }
