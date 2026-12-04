@@ -53,23 +53,4 @@ final readonly class SafeParseResult
 
         return $failure;
     }
-
-    /**
-     * @internal runs a call for the `safe…()` methods: its value, or the library error it threw.
-     * Other errors are bugs and are thrown again.
-     *
-     * @template V
-     *
-     * @param \Closure(): V $run
-     *
-     * @return self<V>
-     */
-    public static function attempt(\Closure $run): self
-    {
-        try {
-            return self::success($run());
-        } catch (MalagasyAddressException $error) {
-            return self::failure($error);
-        }
-    }
 }

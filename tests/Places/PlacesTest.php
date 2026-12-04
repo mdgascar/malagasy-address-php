@@ -30,6 +30,20 @@ final class PlacesTest extends TestCase
     private const int REGION_COUNT = 24;
     private const int DISTRICTS_IN_ANALAMANGA = 13;
     private const int NOT_TEXT = 11102;
+    private const string DISTRICT_NAME = 'Antananarivo Avaradrano';
+    private const string EXACT_TEXT = 'tsiroanomandidy';
+    private const string EXACT_NAME = 'Tsiroanomandidy';
+    private const string RANKED_TEXT = 'avaradrano';
+    private const string RANKED_WORD_START_NAME = 'Antananarivo Avaradrano';
+    private const string RANKED_INSIDE_NAME = 'Manjakavaradrano';
+    private const string ANOTHER_REGION_CODE = 'MG12';
+    private const int COMMUNE_PARENT_COUNT = 2;
+    private const float LATITUDE_IN_ANALAMANGA = -18.9;
+    private const float LONGITUDE_IN_ANALAMANGA = 47.52;
+    private const float LATITUDE_OF_PARIS = 48.85;
+    private const float LONGITUDE_OF_PARIS = 2.35;
+    private const float LATITUDE_TOO_HIGH = 91.0;
+    private const float LONGITUDE_TOO_HIGH = 181.0;
 
     public function testFindReturnsThePlaceWithItsParentsFromTheRegionDown(): void
     {
@@ -108,15 +122,67 @@ final class PlacesTest extends TestCase
         self::assertSame(PlaceLevel::District, Places::search(self::FIRST_ARRONDISSEMENT, PlaceLevel::District)[0]->level);
     }
 
-    public function testSearchCapsTheResultsAndKeepsCodeOrder(): void
+    public function testSearchRanksTheExactNameBeforeTheNamesThatStartWithIt(): void
     {
-        $places = Places::search(self::COMMON_FOKONTANY_NAME);
-        $codes = array_map(static fn($place): string => $place->code, $places);
+        $names = self::namesOf(Places::search(self::EXACT_TEXT));
+
+        self::assertSame(self::EXACT_NAME, $names[0]);
+        foreach (\array_slice($names, 1) as $name) {
+            self::assertStringStartsWith(self::EXACT_NAME, $name);
+        }
+    }
+
+    public function testSearchRanksTheStartOfAWordBeforeAMatchInTheMiddle(): void
+    {
+        $names = self::namesOf(Places::search(self::RANKED_TEXT));
+
+        self::assertLessThan(array_search(self::RANKED_INSIDE_NAME, $names, true), array_search(self::RANKED_WORD_START_NAME, $names, true));
+    }
+
+    public function testSearchPutsTheShorterNameFirstInsideARank(): void
+    {
+        $lengths = array_map(mb_strlen(...), self::namesOf(Places::search(self::EXACT_TEXT)));
+        $sorted = $lengths;
+        sort($sorted);
+
+        self::assertSame($sorted, $lengths);
+    }
+
+    public function testSearchPutsTheLowerCodeFirstWhenNamesAreEquallyGood(): void
+    {
+        $codes = [];
+        foreach (Places::search(self::COMMUNE_NAME) as $place) {
+            if ($place->name === self::COMMUNE_NAME) {
+                $codes[] = $place->code;
+            }
+        }
         $sorted = $codes;
         sort($sorted, SORT_STRING);
 
-        self::assertCount(Divisions::MAX_SEARCH_RESULTS, $places);
         self::assertSame($sorted, $codes);
+    }
+
+    public function testSearchKeepsTheBestMatchesWhenItCapsTheResults(): void
+    {
+        $places = Places::search(self::COMMON_FOKONTANY_NAME);
+
+        self::assertCount(Divisions::MAX_SEARCH_RESULTS, $places);
+        self::assertSame([self::COMMON_FOKONTANY_NAME], array_values(array_unique(self::namesOf($places))));
+    }
+
+    public function testSearchKeepsOnlyThePlacesBelowACode(): void
+    {
+        $found = Places::search(self::COMMUNE_NAME, within: self::DISTRICT_CODE);
+
+        self::assertSame([self::COMMUNE_CODE, self::FOKONTANY_CODE], array_map(static fn($place): string => $place->code, $found));
+        self::assertEquals($found, Places::search(self::COMMUNE_NAME, within: ' ' . strtolower(self::DISTRICT_CODE) . ' '));
+    }
+
+    public function testSearchFindsNothingWhenAPlaceIsNotBelowTheCode(): void
+    {
+        self::assertSame([], Places::search(self::REGION_NAME, within: self::REGION_CODE));
+        self::assertSame([], Places::search(self::REGION_NAME, within: self::DISTRICT_CODE));
+        self::assertSame([], Places::search(self::REGION_NAME, PlaceLevel::Region, self::DISTRICT_CODE));
     }
 
     public function testSearchWithNoMatchReturnsAnEmptyList(): void
@@ -130,6 +196,37 @@ final class PlacesTest extends TestCase
         self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::search(str_repeat(self::ONE_LETTER, Divisions::MAX_INPUT_LENGTH + 1))));
     }
 
+    public function testSearchRejectsABadWithinCode(): void
+    {
+        $search = static fn(string $within): ?ErrorCode => ThrownErrorCode::from(static fn(): mixed => Places::search(self::COMMUNE_NAME, within: $within));
+
+        self::assertSame(ErrorCode::InvalidFormat, $search(self::NOT_A_CODE));
+        self::assertSame(ErrorCode::UnknownPlace, $search(self::UNKNOWN_REGION_CODE));
+    }
+
+    public function testFormatWritesTheNameThenEachParentUpToTheRegion(): void
+    {
+        self::assertSame(self::REGION_NAME, Places::format(self::REGION_CODE));
+        self::assertSame(self::COMMUNE_NAME . ', ' . self::DISTRICT_NAME . ', ' . self::REGION_NAME, Places::format(self::COMMUNE_CODE));
+        self::assertSame(self::DISTRICT_NAME . ', ' . self::REGION_NAME, Places::format(strtolower(self::DISTRICT_CODE)));
+    }
+
+    public function testFormatRejectsAnUnknownCodeAndAMalformedOne(): void
+    {
+        self::assertSame(ErrorCode::UnknownPlace, ThrownErrorCode::from(static fn(): mixed => Places::format(self::UNKNOWN_REGION_CODE)));
+        self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::format(self::NOT_A_CODE)));
+    }
+
+    /**
+     * @param list<\Mdgascar\MalagasyAddress\Places\Place> $places
+     *
+     * @return list<string>
+     */
+    private static function namesOf(array $places): array
+    {
+        return array_map(static fn($place): string => $place->name, $places);
+    }
+
     public function testNoLevelHasTheCodeLengthOfAnotherThing(): void
     {
         self::assertNull(PlaceLevel::fromCodeLength(0));
@@ -137,17 +234,54 @@ final class PlacesTest extends TestCase
         self::assertSame(PlaceLevel::District, PlaceLevel::Region->child());
     }
 
-    public function testTheSafeAndTryFormsOfListAndSearchNeverThrow(): void
+    public function testLocateGivesThePointAndTheAreaOfAPlaceInAnyCase(): void
     {
-        self::assertTrue(Places::safeList(self::REGION_CODE)->success);
-        self::assertSame(ErrorCode::UnknownPlace, Places::safeList(self::UNKNOWN_REGION_CODE)->error?->errorCode);
-        self::assertSame(ErrorCode::InvalidType, Places::safeList(self::NOT_TEXT)->error?->errorCode);
-        self::assertCount(self::DISTRICTS_IN_ANALAMANGA, Places::tryList(self::REGION_CODE) ?? []);
-        self::assertNull(Places::tryList(self::UNKNOWN_REGION_CODE));
-        self::assertTrue(Places::safeSearch(self::COMMUNE_NAME)->success);
-        self::assertSame(ErrorCode::InvalidFormat, Places::safeSearch(self::ONE_LETTER)->error?->errorCode);
-        self::assertSame(ErrorCode::InvalidType, Places::safeSearch(self::NOT_TEXT)->error?->errorCode);
-        self::assertSame(self::COMMUNE_NAME, Places::trySearch(self::COMMUNE_NAME)[0]->name ?? null);
-        self::assertNull(Places::trySearch(self::ONE_LETTER));
+        $location = Places::locate(' ' . strtolower(self::REGION_CODE) . ' ');
+
+        self::assertGreaterThan(0.0, $location->areaKm2);
+        self::assertSame(Places::locate(self::REGION_CODE)->latitude, $location->latitude);
+    }
+
+    public function testLocateRejectsAnUnknownCodeAndAMalformedOne(): void
+    {
+        self::assertSame(ErrorCode::UnknownPlace, ThrownErrorCode::from(static fn(): mixed => Places::locate(self::UNKNOWN_REGION_CODE)));
+        self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::locate(self::NOT_A_CODE)));
+    }
+
+    public function testTheDistanceOfAPlaceToItselfIsZeroAndOfTwoPlacesIsTheSameBothWays(): void
+    {
+        self::assertSame(0.0, Places::distance(self::DISTRICT_CODE, self::DISTRICT_CODE));
+        self::assertGreaterThan(0.0, Places::distance(self::REGION_CODE, self::ANOTHER_REGION_CODE));
+        self::assertSame(Places::distance(self::REGION_CODE, self::ANOTHER_REGION_CODE), Places::distance(self::ANOTHER_REGION_CODE, self::REGION_CODE));
+    }
+
+    public function testDistanceChecksBothCodes(): void
+    {
+        self::assertSame(ErrorCode::InvalidFormat, ThrownErrorCode::from(static fn(): mixed => Places::distance(self::NOT_A_CODE, self::REGION_CODE)));
+        self::assertSame(ErrorCode::UnknownPlace, ThrownErrorCode::from(static fn(): mixed => Places::distance(self::REGION_CODE, self::UNKNOWN_REGION_CODE)));
+    }
+
+    public function testNearestFindsAPlaceOfTheLevelWithItsParents(): void
+    {
+        $place = Places::nearest(self::LATITUDE_IN_ANALAMANGA, self::LONGITUDE_IN_ANALAMANGA, PlaceLevel::Commune);
+
+        self::assertSame(PlaceLevel::Commune, $place->level);
+        self::assertCount(self::COMMUNE_PARENT_COUNT, $place->parents);
+    }
+
+    public function testThePointOfAPlaceIsNearestToThatPlace(): void
+    {
+        $location = Places::locate(self::COMMUNE_CODE);
+
+        self::assertSame(self::COMMUNE_CODE, Places::nearest($location->latitude, $location->longitude, PlaceLevel::Commune)->code);
+    }
+
+    public function testNearestRejectsAPointThatIsNotFiniteOutOfRangeOrOutsideMadagascar(): void
+    {
+        self::assertSame(ErrorCode::InvalidType, ThrownErrorCode::from(static fn(): mixed => Places::nearest(NAN, self::LONGITUDE_IN_ANALAMANGA, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::InvalidType, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_IN_ANALAMANGA, INF, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::OutOfRange, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_TOO_HIGH, self::LONGITUDE_IN_ANALAMANGA, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::OutOfRange, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_IN_ANALAMANGA, self::LONGITUDE_TOO_HIGH, PlaceLevel::Region)));
+        self::assertSame(ErrorCode::OutOfRange, ThrownErrorCode::from(static fn(): mixed => Places::nearest(self::LATITUDE_OF_PARIS, self::LONGITUDE_OF_PARIS, PlaceLevel::Region)));
     }
 }

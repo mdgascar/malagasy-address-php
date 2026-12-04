@@ -35,7 +35,7 @@ final class NameFolder
      */
     public static function fold(string $name): string
     {
-        $plain = strtolower(strtr($name, self::ACCENTED_TO_PLAIN));
+        $plain = mb_strtolower(strtr($name, self::ACCENTED_TO_PLAIN));
 
         return trim((string) preg_replace(self::PUNCTUATION, self::WORD_SEPARATOR, $plain));
     }

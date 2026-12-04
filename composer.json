@@ -25,7 +25,8 @@
         }
     ],
     "require": {
-        "php": ">=8.3"
+        "php": ">=8.3",
+        "ext-mbstring": "*"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
@@ -68,7 +69,7 @@
             "@mnd",
             "@style-check"
         ],
-        "mnd": "phpmnd src tests tools --extensions=all --ignore-numbers=0,1,-1 --include-numeric-string",
+        "mnd": "phpmnd src tests tools --extensions=all --exclude=Places/Generated --ignore-numbers=0,1,-1 --include-numeric-string",
         "style-check": "php tools/style-check/check.php"
     }
 }
